@@ -2,8 +2,11 @@ package recipe
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/width"
 )
 
 // Scale returns a copy of r whose amounts are for serves servings. serves
@@ -25,22 +28,40 @@ func (r Recipe) Scale(serves int) Recipe {
 
 // ScaleAmount multiplies the first number in amount by factor and keeps the
 // text around it: "200 g" times 2 is "400 g". A number is a whole number, a
-// decimal or a fraction such as 1/2; the result is a decimal rounded to two
-// places. An amount with no number, such as "a pinch", comes back unchanged.
+// decimal or a fraction such as 1/2, in ASCII or full-width characters
+// ("２００"); the result is a decimal in ASCII digits rounded to two places.
+// An amount with no number, such as "a pinch", comes back unchanged.
 func ScaleAmount(amount string, factor float64) string {
-	start := strings.IndexFunc(amount, isDigit)
+	runes := []rune(amount)
+	folded := make([]rune, len(runes))
+	for i, r := range runes {
+		folded[i] = fold(r)
+	}
+	start := slices.IndexFunc(folded, isDigit)
 	if start < 0 {
 		return amount
 	}
-	end := len(amount)
-	if i := strings.IndexFunc(amount[start:], notInNumber); i >= 0 {
+	end := len(folded)
+	if i := slices.IndexFunc(folded[start:], notInNumber); i >= 0 {
 		end = start + i
 	}
-	v, ok := parseNumber(amount[start:end])
+	v, ok := parseNumber(string(folded[start:end]))
 	if !ok {
 		return amount
 	}
-	return amount[:start] + formatNumber(v*factor) + amount[end:]
+	return string(runes[:start]) + formatNumber(v*factor) + string(runes[end:])
+}
+
+// fold returns the ASCII character a full-width one stands for ('２' is '2')
+// and any other rune unchanged. ScaleAmount folds rune by rune, so that the
+// text around a number keeps the width it was written in.
+func fold(r rune) rune {
+	if p := width.LookupRune(r); p.Kind() == width.EastAsianFullwidth {
+		if n := p.Narrow(); n != 0 {
+			return n
+		}
+	}
+	return r
 }
 
 func isDigit(r rune) bool { return '0' <= r && r <= '9' }
