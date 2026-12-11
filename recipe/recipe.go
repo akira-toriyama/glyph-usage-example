@@ -68,17 +68,20 @@ func Parse(in io.Reader) (Recipe, error) {
 			continue
 		}
 		key, value, ok := strings.Cut(line, ":")
-		if !ok || strings.TrimSpace(key) != "serves" {
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+		switch {
+		case ok && key == "serves":
+			if r.Serves != 0 {
+				return Recipe{}, fmt.Errorf("line %d: a second serves line", n)
+			}
+			serves, err := strconv.Atoi(value)
+			if err != nil || serves < 1 {
+				return Recipe{}, fmt.Errorf("line %d: serves must be a whole number above 0, got %q", n, value)
+			}
+			r.Serves = serves
+		default:
 			return Recipe{}, fmt.Errorf("line %d: want \"serves: <number>\" or \"- <ingredient>: <amount>\", got %q", n, line)
 		}
-		if r.Serves != 0 {
-			return Recipe{}, fmt.Errorf("line %d: a second serves line", n)
-		}
-		serves, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || serves < 1 {
-			return Recipe{}, fmt.Errorf("line %d: serves must be a whole number above 0, got %q", n, strings.TrimSpace(value))
-		}
-		r.Serves = serves
 	}
 	if err := sc.Err(); err != nil {
 		return Recipe{}, err
