@@ -1,0 +1,13 @@
+# .github/workflows/commit-lint.yml
+on:
+  pull_request:
+    # a retitle re-fires the squash-title lint only with `edited`, not a default type
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]  # optional — annotates a direct push (exit 3 swallowed there alone; a push it cannot judge still fails)
+permissions:
+  contents: read
+  pull-requests: read  # the squash-title lint reads GET /pulls/{n} and GET /pulls/{n}/commits
+jobs:
+  lint:
+    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v8.0.1  # pin a release tag
