@@ -2,9 +2,13 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/akira-toriyama/glyph-usage-example/recipe"
 )
 
 // command is one subcommand: kondate <name> [arguments].
@@ -15,7 +19,9 @@ type command struct {
 }
 
 // commands is the order usage lists them in.
-var commands []command
+var commands = []command{
+	{name: "scale", summary: "print a recipe for another number of servings", run: runScale},
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -49,4 +55,31 @@ func printUsage(w io.Writer) {
 	for _, c := range commands {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
 	}
+}
+
+func runScale(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("scale", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	serves := fs.Int("serves", 0, "the number of servings to print the recipe for")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: kondate scale -serves N FILE")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 1 || *serves < 1 {
+		fs.Usage()
+		return 2
+	}
+	r, err := recipe.Load(fs.Arg(0))
+	if err != nil {
+		fmt.Fprintf(stderr, "kondate: %v\n", err)
+		return 1
+	}
+	fmt.Fprint(stdout, r.Scale(*serves))
+	return 0
 }
