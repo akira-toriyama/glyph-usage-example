@@ -1,0 +1,11 @@
+# Oyakodon
+serves: 2
+
+- chicken thigh: 200 g
+- onion: 1/2
+- egg: 3
+- dashi: 150 ml
+- soy sauce: 2 tbsp
+- mirin: 2 tbsp
+- sugar: 1 tsp
+- cooked rice: 400 g

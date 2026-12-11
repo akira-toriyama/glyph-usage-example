@@ -1,0 +1,109 @@
+// Package recipe reads, writes and scales kondate recipe files. The file
+// format is described in the repository's README.
+package recipe
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Recipe is one recipe file.
+type Recipe struct {
+	Name        string
+	Serves      int
+	Ingredients []Ingredient
+}
+
+// Ingredient is one "- name: amount" line. Amount is empty when the line
+// gives none.
+type Ingredient struct {
+	Name   string
+	Amount string
+}
+
+// Load reads the recipe file at path.
+func Load(path string) (Recipe, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return Recipe{}, err
+	}
+	defer f.Close()
+	r, err := Parse(f)
+	if err != nil {
+		return Recipe{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return r, nil
+}
+
+// Parse reads one recipe in the recipe file format.
+func Parse(in io.Reader) (Recipe, error) {
+	var r Recipe
+	sc := bufio.NewScanner(in)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		if r.Name == "" {
+			name, ok := strings.CutPrefix(line, "#")
+			name = strings.TrimSpace(name)
+			if !ok || name == "" {
+				return Recipe{}, fmt.Errorf("line %d: the first line must be \"# <name>\"", n)
+			}
+			r.Name = name
+			continue
+		}
+		if item, ok := strings.CutPrefix(line, "-"); ok {
+			name, amount, _ := strings.Cut(item, ":")
+			name = strings.TrimSpace(name)
+			if name == "" {
+				return Recipe{}, fmt.Errorf("line %d: an ingredient line needs a name", n)
+			}
+			r.Ingredients = append(r.Ingredients, Ingredient{Name: name, Amount: strings.TrimSpace(amount)})
+			continue
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok || strings.TrimSpace(key) != "serves" {
+			return Recipe{}, fmt.Errorf("line %d: want \"serves: <number>\" or \"- <ingredient>: <amount>\", got %q", n, line)
+		}
+		if r.Serves != 0 {
+			return Recipe{}, fmt.Errorf("line %d: a second serves line", n)
+		}
+		serves, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil || serves < 1 {
+			return Recipe{}, fmt.Errorf("line %d: serves must be a whole number above 0, got %q", n, strings.TrimSpace(value))
+		}
+		r.Serves = serves
+	}
+	if err := sc.Err(); err != nil {
+		return Recipe{}, err
+	}
+	switch {
+	case r.Name == "":
+		return Recipe{}, errors.New("the file is empty")
+	case r.Serves == 0:
+		return Recipe{}, errors.New("no serves line")
+	case len(r.Ingredients) == 0:
+		return Recipe{}, errors.New("no ingredients")
+	}
+	return r, nil
+}
+
+// String writes r in the recipe file format, which Parse reads back.
+func (r Recipe) String() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\nserves: %d\n\n", r.Name, r.Serves)
+	for _, in := range r.Ingredients {
+		if in.Amount == "" {
+			fmt.Fprintf(&b, "- %s\n", in.Name)
+			continue
+		}
+		fmt.Fprintf(&b, "- %s: %s\n", in.Name, in.Amount)
+	}
+	return b.String()
+}
