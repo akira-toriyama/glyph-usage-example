@@ -61,6 +61,15 @@ func TestPlan(t *testing.T) {
 	if code := run(append([]string{"plan", "-days", "4", "-seed", "3"}, paths...), &again, &stderr); code != 0 || again.String() != stdout.String() {
 		t.Errorf("with the files in another order: exit %d, stdout =\n%s\nwant\n%s", code, again.String(), stdout.String())
 	}
+	// After chicken, day 1 takes the one recipe whose main ingredient is not chicken.
+	var after bytes.Buffer
+	if code := run(append([]string{"plan", "-days", "4", "-seed", "3", "-after", "chicken"}, paths...), &after, &stderr); code != 0 {
+		t.Fatalf("-after chicken: exit %d, stderr: %s", code, stderr.String())
+	}
+	want = "day 1: Curry (pork)\nday 2: Oyakodon (chicken)\nday 3: Curry (pork)\nday 4: Teriyaki chicken (chicken)\n"
+	if after.String() != want {
+		t.Errorf("-after chicken: stdout =\n%s\nwant\n%s", after.String(), want)
+	}
 }
 
 func TestShop(t *testing.T) {
@@ -104,31 +113,44 @@ func TestShopListsWhatPlanPlans(t *testing.T) {
 		// list counts how often the plan serves each recipe.
 		paths = append(paths, writeFile(t, dir, r.name+".txt", fmt.Sprintf("# %s\nserves: 1\nmain: %s\n- %s: 1\n", r.name, r.main, r.name)))
 	}
-	lists := map[string]bool{}
+	// seeds holds the lists without -after; afters says whether -after
+	// changed a list.
+	seeds, afters := map[string]bool{}, false
 	for seed := range 10 {
-		flags := []string{"-days", "5", "-seed", strconv.Itoa(seed)}
-		var plan, shop, stderr bytes.Buffer
-		if code := run(slices.Concat([]string{"plan"}, flags, paths), &plan, &stderr); code != 0 {
-			t.Fatalf("plan: exit %d, stderr: %s", code, stderr.String())
+		var without string
+		for _, after := range []string{"", "pork", "chicken", "mackerel"} {
+			flags := []string{"-days", "5", "-seed", strconv.Itoa(seed), "-after", after}
+			var plan, shop, stderr bytes.Buffer
+			if code := run(slices.Concat([]string{"plan"}, flags, paths), &plan, &stderr); code != 0 {
+				t.Fatalf("plan: exit %d, stderr: %s", code, stderr.String())
+			}
+			if code := run(slices.Concat([]string{"shop"}, flags, paths), &shop, &stderr); code != 0 {
+				t.Fatalf("shop: exit %d, stderr: %s", code, stderr.String())
+			}
+			served := map[string]int{}
+			for line := range strings.Lines(plan.String()) {
+				served[strings.Fields(line)[2]]++ // "day 1: a (pork)"
+			}
+			var want strings.Builder
+			for _, name := range slices.Sorted(maps.Keys(served)) {
+				fmt.Fprintf(&want, "- %s: %d\n", name, served[name])
+			}
+			if shop.String() != want.String() {
+				t.Errorf("%v: shop printed\n%s\nbut plan served\n%s", flags, shop.String(), plan.String())
+			}
+			if after == "" {
+				without = shop.String()
+				seeds[without] = true
+			} else if shop.String() != without {
+				afters = true
+			}
 		}
-		if code := run(slices.Concat([]string{"shop"}, flags, paths), &shop, &stderr); code != 0 {
-			t.Fatalf("shop: exit %d, stderr: %s", code, stderr.String())
-		}
-		served := map[string]int{}
-		for line := range strings.Lines(plan.String()) {
-			served[strings.Fields(line)[2]]++ // "day 1: a (pork)"
-		}
-		var want strings.Builder
-		for _, name := range slices.Sorted(maps.Keys(served)) {
-			fmt.Fprintf(&want, "- %s: %d\n", name, served[name])
-		}
-		if shop.String() != want.String() {
-			t.Errorf("seed %d: shop printed\n%s\nbut plan served\n%s", seed, shop.String(), plan.String())
-		}
-		lists[shop.String()] = true
 	}
-	if len(lists) < 2 {
+	if len(seeds) < 2 {
 		t.Errorf("every seed gave the same list, so this test cannot tell whether shop reads -seed")
+	}
+	if !afters {
+		t.Errorf("-after changed no list, so this test cannot tell whether shop reads -after")
 	}
 }
 
@@ -154,11 +176,13 @@ func TestExitCodes(t *testing.T) {
 		{"plan a broken file", []string{"plan", bad}, 1, "line 1"},
 		{"plan a recipe with no main line", []string{"plan", good}, 1, "no main line"},
 		{"plan two days from one main ingredient", []string{"plan", "-days", "2", chicken}, 1, `every dish has the main ingredient "chicken"`},
+		{"plan after the one main ingredient", []string{"plan", "-days", "1", "-after", "chicken", chicken}, 1, "day 1 would share it with the dinner before"},
 		{"shop without a file", []string{"shop"}, 2, "usage: kondate shop"},
 		{"shop 0 days", []string{"shop", "-days", "0", chicken}, 2, "usage: kondate shop"},
 		{"shop 367 days", []string{"shop", "-days", "367", chicken}, 2, "usage: kondate shop"},
 		{"shop for 0 servings", []string{"shop", "-serves", "0", chicken}, 2, "usage: kondate shop"},
 		{"shop a recipe with no main line", []string{"shop", good}, 1, "no main line"},
+		{"shop after the one main ingredient", []string{"shop", "-days", "1", "-after", "chicken", chicken}, 1, "day 1 would share it with the dinner before"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

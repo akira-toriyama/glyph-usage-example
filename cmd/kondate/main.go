@@ -94,17 +94,20 @@ const maxDays = 366
 
 // addPlanFlags adds the flags that choose a plan. plan and shop share them,
 // so that the same arguments give both commands the same plan.
-func addPlanFlags(fs *flag.FlagSet) (days *int, seed *uint64) {
-	return fs.Int("days", 7, "the number of days to plan, from 1 to 366"),
-		fs.Uint64("seed", 1, "the seed that decides the plan")
+func addPlanFlags(fs *flag.FlagSet) *planner.Options {
+	opts := new(planner.Options)
+	fs.IntVar(&opts.Days, "days", 7, "the number of days to plan, from 1 to 366")
+	fs.Uint64Var(&opts.Seed, "seed", 1, "the seed that decides the plan")
+	fs.StringVar(&opts.After, "after", "", "the main ingredient of the dinner before day 1, which day 1 does not share")
+	return opts
 }
 
 func runPlan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	days, seed := addPlanFlags(fs)
+	opts := addPlanFlags(fs)
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] FILE...")
+		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] [-after MAIN] FILE...")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -113,11 +116,11 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if fs.NArg() == 0 || *days < 1 || *days > maxDays {
+	if fs.NArg() == 0 || opts.Days < 1 || opts.Days > maxDays {
 		fs.Usage()
 		return 2
 	}
-	plan, err := planDishes(fs.Args(), *days, *seed)
+	plan, err := planDishes(fs.Args(), *opts)
 	if err != nil {
 		fmt.Fprintf(stderr, "kondate: %v\n", err)
 		return 1
@@ -131,10 +134,10 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 func runShop(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("shop", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	days, seed := addPlanFlags(fs)
+	opts := addPlanFlags(fs)
 	serves := fs.Int("serves", 0, "the number of servings of each dinner to list the amounts for, instead of the number its recipe gives")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: kondate shop [-days N] [-seed N] [-serves N] FILE...")
+		fmt.Fprintln(stderr, "usage: kondate shop [-days N] [-seed N] [-after MAIN] [-serves N] FILE...")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -145,11 +148,11 @@ func runShop(args []string, stdout, stderr io.Writer) int {
 	}
 	scale := false
 	fs.Visit(func(f *flag.Flag) { scale = scale || f.Name == "serves" })
-	if fs.NArg() == 0 || *days < 1 || *days > maxDays || (scale && *serves < 1) {
+	if fs.NArg() == 0 || opts.Days < 1 || opts.Days > maxDays || (scale && *serves < 1) {
 		fs.Usage()
 		return 2
 	}
-	plan, err := planDishes(fs.Args(), *days, *seed)
+	plan, err := planDishes(fs.Args(), *opts)
 	if err != nil {
 		fmt.Fprintf(stderr, "kondate: %v\n", err)
 		return 1
@@ -171,14 +174,13 @@ func runShop(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// planDishes reads the recipe files at paths and plans days dinners from
-// them.
-func planDishes(paths []string, days int, seed uint64) ([]dish, error) {
+// planDishes reads the recipe files at paths and plans dinners from them.
+func planDishes(paths []string, opts planner.Options) ([]dish, error) {
 	dishes, err := loadDishes(paths)
 	if err != nil {
 		return nil, err
 	}
-	return planner.Plan(dishes, days, seed)
+	return planner.Plan(dishes, opts)
 }
 
 // loadDishes reads the recipe files at paths, each of which needs a main

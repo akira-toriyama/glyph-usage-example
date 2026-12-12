@@ -16,32 +16,52 @@ type Dish interface {
 	MainIngredient() string
 }
 
-// Plan returns a dish for each of days days in a row, and no two days in a
-// row share a main ingredient. Each day takes one of the dishes that the
-// plan has used least so far among those that do not share the previous
-// day's main ingredient. Among them, a dish whose main ingredient most of
-// them share comes first, and the seed decides the rest: the same dishes in
-// the same order, the same days and the same seed always give the same plan.
+// Options choose a plan.
+type Options struct {
+	// Days is the number of days to plan.
+	Days int
+	// Seed decides between dishes that the rules of Plan leave equal.
+	Seed uint64
+	// After is the main ingredient of the dinner before day 1, which day 1
+	// does not share. When After is empty, day 1 may take any dish.
+	After string
+}
+
+// Plan returns a dish for each of opts.Days days in a row, and no two days in
+// a row share a main ingredient. Each day takes one of the dishes that the
+// plan has used least so far among those that do not share the main
+// ingredient of the day before. For day 1, that is opts.After, unless
+// opts.After is empty. Among those dishes, a dish whose main ingredient most
+// of them share comes first, and the seed decides the rest: the same dishes
+// in the same order and the same options always give the same plan.
 //
-// Plan returns an error when dishes is empty, when days is below 1, and when
-// days is above 1 but every dish has the same main ingredient.
-func Plan[D Dish](dishes []D, days int, seed uint64) ([]D, error) {
+// Plan returns an error when dishes is empty, when opts.Days is below 1, when
+// opts.After is not empty and every dish has it as the main ingredient, and
+// when opts.Days is above 1 but every dish has the same main ingredient.
+func Plan[D Dish](dishes []D, opts Options) ([]D, error) {
 	switch {
 	case len(dishes) == 0:
 		return nil, errors.New("no dishes to plan")
-	case days < 1:
-		return nil, fmt.Errorf("days must be above 0, got %d", days)
-	case days > 1 && oneMainIngredient(dishes):
+	case opts.Days < 1:
+		return nil, fmt.Errorf("days must be above 0, got %d", opts.Days)
+	case opts.After != "" && oneMainIngredient(dishes) && dishes[0].MainIngredient() == opts.After:
+		return nil, fmt.Errorf("every dish has the main ingredient %q, so day 1 would share it with the dinner before", opts.After)
+	case opts.Days > 1 && oneMainIngredient(dishes):
 		return nil, fmt.Errorf("every dish has the main ingredient %q, so two days in a row would share it", dishes[0].MainIngredient())
 	}
 	// math/rand/v2 holds Perm's output for a seed to golden values, so a
 	// plan stays the same across Go releases.
-	order := rand.New(rand.NewPCG(seed, 0)).Perm(len(dishes))
+	order := rand.New(rand.NewPCG(opts.Seed, 0)).Perm(len(dishes))
 	used := make([]int, len(dishes))
-	plan := make([]D, 0, days)
-	for range days {
+	plan := make([]D, 0, opts.Days)
+	for range opts.Days {
 		allowed := func(i int) bool {
-			return len(plan) == 0 || dishes[i].MainIngredient() != plan[len(plan)-1].MainIngredient()
+			if len(plan) == 0 {
+				// Compared alone, an empty After would bar each dish whose
+				// main ingredient is empty.
+				return opts.After == "" || dishes[i].MainIngredient() != opts.After
+			}
+			return dishes[i].MainIngredient() != plan[len(plan)-1].MainIngredient()
 		}
 		least := -1
 		for i := range dishes {
