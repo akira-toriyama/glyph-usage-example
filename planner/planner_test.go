@@ -27,19 +27,23 @@ func names(plan []dish) string {
 	return strings.Join(s, ", ")
 }
 
-// TestPlanGolden pins the plans of two seeds. A change to what Plan returns
-// for a seed changes the plan that a user reproduces with that seed.
+// TestPlanGolden pins the plans of a few options. A change to what Plan
+// returns for some options changes the plan that a user reproduces with them.
 func TestPlanGolden(t *testing.T) {
-	for seed, want := range map[uint64]string{
-		1: "Oyakodon, Saba misoni, Nikujaga, Teriyaki chicken, Saba misoni, Oyakodon, Nikujaga",
-		2: "Oyakodon, Nikujaga, Saba misoni, Teriyaki chicken, Nikujaga, Oyakodon, Saba misoni",
+	for _, tc := range []struct {
+		opts Options
+		want string
+	}{
+		{Options{Days: 7, Seed: 1}, "Oyakodon, Saba misoni, Nikujaga, Teriyaki chicken, Saba misoni, Oyakodon, Nikujaga"},
+		{Options{Days: 7, Seed: 2}, "Oyakodon, Nikujaga, Saba misoni, Teriyaki chicken, Nikujaga, Oyakodon, Saba misoni"},
+		{Options{Days: 7, Seed: 1, After: "chicken"}, "Saba misoni, Oyakodon, Nikujaga, Teriyaki chicken, Saba misoni, Oyakodon, Nikujaga"},
 	} {
-		plan, err := Plan(week, 7, seed)
+		plan, err := Plan(week, tc.opts)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := names(plan); got != want {
-			t.Errorf("seed %d: plan = %s, want %s", seed, got, want)
+		if got := names(plan); got != tc.want {
+			t.Errorf("%+v: plan = %s, want %s", tc.opts, got, tc.want)
 		}
 	}
 }
@@ -52,18 +56,30 @@ func TestPlanKeepsMainIngredientsApart(t *testing.T) {
 		{{"A", "pork"}, {"B", "beef"}},
 	}
 	for i, dishes := range sets {
-		for seed := range uint64(50) {
-			for days := 1; days <= 15; days++ {
-				plan, err := Plan(dishes, days, seed)
-				if err != nil {
-					t.Fatalf("set %d, seed %d, %d days: %v", i, seed, days, err)
-				}
-				if len(plan) != days {
-					t.Fatalf("set %d, seed %d: %d dishes for %d days", i, seed, len(plan), days)
-				}
-				for d := 1; d < len(plan); d++ {
-					if plan[d].main == plan[d-1].main {
-						t.Fatalf("set %d, seed %d: days %d and %d share %s: %s", i, seed, d, d+1, plan[d].main, names(plan))
+		// No dinner before day 1, each main ingredient of the set, and one
+		// that no dish of the set has.
+		afters := []string{"", "tofu"}
+		for _, d := range dishes {
+			afters = append(afters, d.main)
+		}
+		for _, after := range afters {
+			for seed := range uint64(50) {
+				for days := 1; days <= 15; days++ {
+					opts := Options{Days: days, Seed: seed, After: after}
+					plan, err := Plan(dishes, opts)
+					if err != nil {
+						t.Fatalf("set %d, %+v: %v", i, opts, err)
+					}
+					if len(plan) != days {
+						t.Fatalf("set %d, %+v: %d dishes", i, opts, len(plan))
+					}
+					if plan[0].main == after {
+						t.Fatalf("set %d, %+v: day 1 shares %s with the dinner before: %s", i, opts, after, names(plan))
+					}
+					for d := 1; d < len(plan); d++ {
+						if plan[d].main == plan[d-1].main {
+							t.Fatalf("set %d, %+v: days %d and %d share %s: %s", i, opts, d, d+1, plan[d].main, names(plan))
+						}
 					}
 				}
 			}
@@ -74,7 +90,7 @@ func TestPlanKeepsMainIngredientsApart(t *testing.T) {
 func TestPlanUsesEveryDishBeforeRepeating(t *testing.T) {
 	dishes := []dish{{"A", "beef"}, {"B", "chicken"}, {"C", "mackerel"}, {"D", "pork"}, {"E", "tofu"}}
 	for seed := range uint64(50) {
-		plan, err := Plan(dishes, 10, seed)
+		plan, err := Plan(dishes, Options{Days: 10, Seed: seed})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,11 +108,12 @@ func TestPlanUsesEveryDishBeforeRepeating(t *testing.T) {
 
 func TestPlanIsReproducible(t *testing.T) {
 	for seed := range uint64(20) {
-		first, err := Plan(week, 7, seed)
+		opts := Options{Days: 7, Seed: seed, After: "beef"}
+		first, err := Plan(week, opts)
 		if err != nil {
 			t.Fatal(err)
 		}
-		second, err := Plan(week, 7, seed)
+		second, err := Plan(week, opts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,8 +146,9 @@ func spread(used []int) int { return slices.Max(used) - slices.Min(used) }
 
 // bestSpread tries every plan of days days for dishes with the main
 // ingredients col, and returns the smallest spread among the plans in which
-// no two days in a row share a main ingredient.
-func bestSpread(col []int, days int) int {
+// no two days in a row share a main ingredient and day 1 does not have the
+// main ingredient after. An after below 0 leaves day 1 free.
+func bestSpread(col []int, days, after int) int {
 	used := make([]int, len(col))
 	best := days + 1
 	var try func(day, prev int)
@@ -140,19 +158,20 @@ func bestSpread(col []int, days int) int {
 			return
 		}
 		for i := range col {
-			if prev < 0 || col[i] != col[prev] {
+			if col[i] != prev {
 				used[i]++
-				try(day+1, i)
+				try(day+1, col[i])
 				used[i]--
 			}
 		}
 	}
-	try(0, -1)
+	try(0, after)
 	return best
 }
 
 // TestPlanSpreadsAsEvenlyAsAnyPlan compares Plan with every possible plan,
-// for up to 5 dishes and 9 days.
+// for up to 5 dishes and 9 days, with no dinner before day 1 and after each
+// main ingredient that the dishes have or lack.
 func TestPlanSpreadsAsEvenlyAsAnyPlan(t *testing.T) {
 	for k := 1; k <= 5; k++ {
 		for _, col := range colorings(k) {
@@ -160,23 +179,30 @@ func TestPlanSpreadsAsEvenlyAsAnyPlan(t *testing.T) {
 			for i, c := range col {
 				dishes[i] = dish{fmt.Sprint(i), fmt.Sprint(c)}
 			}
-			for days := 1; days <= 9; days++ {
-				best := bestSpread(col, days)
-				if best > days {
-					continue // every dish has the same main ingredient
+			for after := -1; after <= slices.Max(col)+1; after++ {
+				opts := Options{}
+				if after >= 0 {
+					opts.After = fmt.Sprint(after)
 				}
-				for seed := range uint64(6) {
-					plan, err := Plan(dishes, days, seed)
-					if err != nil {
-						t.Fatal(err)
+				for days := 1; days <= 9; days++ {
+					best := bestSpread(col, days, after)
+					if best > days {
+						continue // no plan keeps the main ingredients apart
 					}
-					used := make([]int, k)
-					for _, d := range plan {
-						i := slices.Index(dishes, d)
-						used[i]++
-					}
-					if got := spread(used); got != best {
-						t.Errorf("main ingredients %v, %d days, seed %d: spread %d, best %d: %s", col, days, seed, got, best, names(plan))
+					for seed := range uint64(6) {
+						opts.Days, opts.Seed = days, seed
+						plan, err := Plan(dishes, opts)
+						if err != nil {
+							t.Fatal(err)
+						}
+						used := make([]int, k)
+						for _, d := range plan {
+							i := slices.Index(dishes, d)
+							used[i]++
+						}
+						if got := spread(used); got != best {
+							t.Errorf("main ingredients %v, %+v: spread %d, best %d: %s", col, opts, got, best, names(plan))
+						}
 					}
 				}
 			}
@@ -188,21 +214,32 @@ func TestPlanRejects(t *testing.T) {
 	chicken := []dish{{"Oyakodon", "chicken"}, {"Teriyaki chicken", "chicken"}}
 	for _, tc := range []struct {
 		dishes  []dish
-		days    int
+		opts    Options
 		wantErr string
 	}{
-		{nil, 7, "no dishes to plan"},
-		{week, 0, "days must be above 0, got 0"},
-		{chicken, 2, `every dish has the main ingredient "chicken", so two days in a row would share it`},
+		{nil, Options{Days: 7}, "no dishes to plan"},
+		{week, Options{Days: 0}, "days must be above 0, got 0"},
+		{chicken, Options{Days: 2}, `every dish has the main ingredient "chicken", so two days in a row would share it`},
+		{chicken, Options{Days: 1, After: "chicken"}, `every dish has the main ingredient "chicken", so day 1 would share it with the dinner before`},
+		{chicken, Options{Days: 2, After: "beef"}, `every dish has the main ingredient "chicken", so two days in a row would share it`},
+		{chicken, Options{Days: 2, After: "chicken"}, `every dish has the main ingredient "chicken", so day 1 would share it with the dinner before`},
 	} {
-		t.Run(fmt.Sprintf("%d dishes for %d days", len(tc.dishes), tc.days), func(t *testing.T) {
-			_, err := Plan(tc.dishes, tc.days, 1)
+		t.Run(fmt.Sprintf("%d dishes, %+v", len(tc.dishes), tc.opts), func(t *testing.T) {
+			_, err := Plan(tc.dishes, tc.opts)
 			if err == nil || err.Error() != tc.wantErr {
 				t.Errorf("Plan error = %v, want %q", err, tc.wantErr)
 			}
 		})
 	}
-	if plan, err := Plan(chicken, 1, 1); err != nil || len(plan) != 1 {
-		t.Errorf("one day from one main ingredient: plan %v, error %v", plan, err)
+	for _, opts := range []Options{{Days: 1}, {Days: 1, After: "beef"}} {
+		if plan, err := Plan(chicken, opts); err != nil || len(plan) != 1 {
+			t.Errorf("one day from one main ingredient, %+v: plan %v, error %v", opts, plan, err)
+		}
+	}
+	if plan, err := Plan([]dish{{"Rice", ""}}, Options{Days: 1}); err != nil || len(plan) != 1 {
+		t.Errorf("one day from a dish with an empty main ingredient: plan %v, error %v", plan, err)
+	}
+	if plan, err := Plan([]dish{{"Rice", ""}, {"Curry", "pork"}}, Options{Days: 1, After: "pork"}); err != nil || names(plan) != "Rice" {
+		t.Errorf("one day after pork from rice and curry: plan %v, error %v", plan, err)
 	}
 }

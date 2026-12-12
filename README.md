@@ -11,7 +11,7 @@ releases are the example.
 ## Install
 
 ```sh
-go install github.com/akira-toriyama/glyph-usage-example/cmd/kondate@latest
+go install github.com/akira-toriyama/glyph-usage-example/v2/cmd/kondate@latest
 ```
 
 ## Recipe files
@@ -80,13 +80,17 @@ day 7: Nikujaga (beef)
 
 - `-days N` plans N days instead of 7, from 1 to 366.
 - `-seed N` can give another plan. Without it, the seed is 1.
-- The same recipes, `-days` and `-seed` always give the same plan, whatever
-  the paths of the files and their order on the command line.
+- `-after MAIN` plans a day 1 whose main ingredient is not MAIN. MAIN is the
+  main ingredient of the dinner before day 1, such as the dinner on the last
+  day of a previous plan.
+- The same recipes, `-days`, `-seed` and `-after` always give the same plan,
+  whatever the paths of the files and their order on the command line.
 - Each day takes one of the recipes that the plan has used least so far,
   among those that do not share the main ingredient of the day before.
 - Two recipes share a main ingredient when their `main:` lines give the same
   text. A plan of two or more days needs at least two main ingredients among
-  its recipes.
+  its recipes. With `-after MAIN`, a plan also needs a recipe whose main
+  ingredient is not MAIN.
 
 ### kondate shop
 
@@ -118,7 +122,7 @@ and names each ingredient once:
 ```
 
 - The dinners are the ones that `kondate plan` plans with the same files,
-  `-days` and `-seed`.
+  `-days`, `-seed` and `-after`.
 - `-serves N` gives the amounts for N servings of each dinner: each recipe
   is scaled as `kondate scale` scales it. Without the flag, the amounts are
   for the servings that each recipe gives.
@@ -137,8 +141,8 @@ A Go program can import two of kondate's packages:
 
 ```go
 import (
-	"github.com/akira-toriyama/glyph-usage-example/planner"
-	"github.com/akira-toriyama/glyph-usage-example/recipe"
+	"github.com/akira-toriyama/glyph-usage-example/v2/planner"
+	"github.com/akira-toriyama/glyph-usage-example/v2/recipe"
 )
 ```
 
