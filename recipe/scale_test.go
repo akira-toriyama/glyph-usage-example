@@ -22,6 +22,7 @@ func TestScaleAmount(t *testing.T) {
 		{"about .5 cup", 2, "about 1 cup"},
 		{"．５カップ", 2, "1カップ"},
 		{"approx.5 g", 2, "approx.10 g"},
+		{"ａｂｏｕｔ ２ｇ", 2, "ａｂｏｕｔ 4ｇ"},
 		{"a pinch", 2, "a pinch"},
 		{"", 2, ""},
 	} {

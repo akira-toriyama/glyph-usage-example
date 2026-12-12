@@ -39,6 +39,18 @@ func (r Recipe) Scale(serves int) Recipe {
 // scaleAmount multiplies the first number in amount by factor, by the rules
 // that Scale's documentation gives.
 func scaleAmount(amount string, factor float64) string {
+	before, v, after, ok := splitAmount(amount)
+	if !ok {
+		return amount
+	}
+	return before + formatNumber(v*factor) + after
+}
+
+// splitAmount finds the first number in amount, by the rules that Scale's
+// documentation gives, and returns the text before it as written, its
+// value and the text after it as written. ok is false when amount has no
+// number.
+func splitAmount(amount string) (before string, v float64, after string, ok bool) {
 	runes := []rune(amount)
 	folded := make([]rune, len(runes))
 	for i, r := range runes {
@@ -46,7 +58,7 @@ func scaleAmount(amount string, factor float64) string {
 	}
 	start := slices.IndexFunc(folded, isDigit)
 	if start < 0 {
-		return amount
+		return "", 0, "", false
 	}
 	// A point after anything but white space ends a word, as in "approx.5 g".
 	if start > 0 && folded[start-1] == '.' && (start == 1 || unicode.IsSpace(folded[start-2])) {
@@ -56,15 +68,14 @@ func scaleAmount(amount string, factor float64) string {
 	if i := slices.IndexFunc(folded[start:], notInNumber); i >= 0 {
 		end = start + i
 	}
-	v, ok := parseNumber(string(folded[start:end]))
-	if !ok {
-		return amount
+	if v, ok = parseNumber(string(folded[start:end])); !ok {
+		return "", 0, "", false
 	}
-	return string(runes[:start]) + formatNumber(v*factor) + string(runes[end:])
+	return string(runes[:start]), v, string(runes[end:]), true
 }
 
 // fold returns the ASCII character a full-width one stands for ('２' is '2')
-// and any other rune unchanged. scaleAmount folds rune by rune, so that the
+// and any other rune unchanged. splitAmount folds rune by rune, so that the
 // text around a number keeps the width it was written in.
 func fold(r rune) rune {
 	if p := width.LookupRune(r); p.Kind() == width.EastAsianFullwidth {

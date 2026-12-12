@@ -1,8 +1,8 @@
 # kondate
 
 kondate is a command-line tool and Go library that plans a week of dinners from
-a folder of recipe files. It also scales a recipe to another number of
-servings.
+a folder of recipe files. It also lists the ingredients that the dinners need,
+and scales a recipe to another number of servings.
 
 This repository is a worked example of adopting
 [glyph](https://github.com/akira-toriyama/glyph): its commits, pull requests and
@@ -32,7 +32,7 @@ main: chicken
 - The first line is `#` and the recipe's name.
 - `serves:` gives the number of servings that the amounts are for.
 - `main:` names the main ingredient. A file may leave the line out, but
-  `kondate plan` needs it in every recipe it reads.
+  `kondate plan` and `kondate shop` need it in every recipe they read.
 - Each `- ingredient: amount` line is one ingredient. The amount may be left
   out, as for the salt above.
 
@@ -88,6 +88,49 @@ day 7: Nikujaga (beef)
   text. A plan of two or more days needs at least two main ingredients among
   its recipes.
 
+### kondate shop
+
+```sh
+kondate shop -days 3 -serves 2 recipes/*.txt
+```
+
+This prints the ingredients that the dinners of a plan need, sorted by name,
+and names each ingredient once:
+
+```text
+- carrot: 0.5
+- chicken thigh: 200 g
+- cooked rice: 400 g
+- dashi: 300 ml
+- egg: 3
+- ginger: 10 g
+- mackerel fillet: 2
+- mirin: 3 tbsp
+- miso: 2 tbsp
+- onion: 1
+- potato: 1.5
+- sake: 50 ml
+- salt: a pinch
+- soy sauce: 3.5 tbsp
+- sugar: 1 tsp + 1.5 tbsp
+- thinly sliced beef: 100 g
+- water: 150 ml
+```
+
+- The dinners are the ones that `kondate plan` plans with the same files,
+  `-days` and `-seed`.
+- `-serves N` gives the amounts for N servings of each dinner: each recipe
+  is scaled as `kondate scale` scales it. Without the flag, the amounts are
+  for the servings that each recipe gives.
+- Amounts of one ingredient that are the same apart from their first number
+  are added up: `150 ml` and `150 ml` of dashi make `300 ml`. A sum is a
+  decimal in ASCII digits, rounded to two places. Amounts that cannot be
+  added are joined by ` + `, as for the sugar above. An amount that nothing is
+  added to is printed as its recipe gives it: as written, or as `-serves`
+  scales it.
+- Two ingredient lines name the same ingredient only when their names are the
+  same text.
+
 ## Go packages
 
 A Go program can import two of kondate's packages:
@@ -99,7 +142,8 @@ import (
 )
 ```
 
-- [`recipe`](recipe) reads and writes recipe files, and scales recipes.
+- [`recipe`](recipe) reads and writes recipe files, scales recipes and adds
+  up their ingredients.
 - [`planner`](planner) chooses a dinner for each day. It plans any type that
   implements its `Dish` interface, so it does not need `recipe`.
 

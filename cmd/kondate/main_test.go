@@ -2,9 +2,12 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -60,6 +63,75 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+func TestShop(t *testing.T) {
+	dir := t.TempDir()
+	paths := []string{
+		writeFile(t, dir, "c.txt", "# Curry\nserves: 4\nmain: pork\n- pork: 300 g\n- salt\n"),
+		writeFile(t, dir, "a.txt", "# Oyakodon\nserves: 2\nmain: chicken\n- chicken thigh: 200 g\n- egg: 3\n"),
+		writeFile(t, dir, "b.txt", "# Teriyaki chicken\nserves: 2\nmain: chicken\n- chicken thigh: 300 g\n"),
+	}
+	// The plan of these arguments is Oyakodon, Curry, Teriyaki chicken and
+	// Curry again, so Curry counts twice.
+	args := append([]string{"shop", "-days", "4", "-seed", "3"}, paths...)
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"as written", nil, "- chicken thigh: 500 g\n- egg: 3\n- pork: 600 g\n- salt\n"},
+		{"for 2 servings", []string{"-serves", "2"}, "- chicken thigh: 500 g\n- egg: 3\n- pork: 300 g\n- salt\n"},
+		{"for 4 servings", []string{"-serves", "4"}, "- chicken thigh: 1000 g\n- egg: 6\n- pork: 600 g\n- salt\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(slices.Concat(args[:1], tc.flags, args[1:]), &stdout, &stderr); code != 0 {
+				t.Fatalf("exit %d, stderr: %s", code, stderr.String())
+			}
+			if stdout.String() != tc.want {
+				t.Errorf("stdout =\n%s\nwant\n%s", stdout.String(), tc.want)
+			}
+		})
+	}
+}
+
+func TestShopListsWhatPlanPlans(t *testing.T) {
+	dir := t.TempDir()
+	var paths []string
+	for _, r := range []struct{ name, main string }{
+		{"a", "pork"}, {"b", "chicken"}, {"c", "chicken"}, {"d", "mackerel"},
+	} {
+		// Each recipe needs one unit of an ingredient named after it, so the
+		// list counts how often the plan serves each recipe.
+		paths = append(paths, writeFile(t, dir, r.name+".txt", fmt.Sprintf("# %s\nserves: 1\nmain: %s\n- %s: 1\n", r.name, r.main, r.name)))
+	}
+	lists := map[string]bool{}
+	for seed := range 10 {
+		flags := []string{"-days", "5", "-seed", strconv.Itoa(seed)}
+		var plan, shop, stderr bytes.Buffer
+		if code := run(slices.Concat([]string{"plan"}, flags, paths), &plan, &stderr); code != 0 {
+			t.Fatalf("plan: exit %d, stderr: %s", code, stderr.String())
+		}
+		if code := run(slices.Concat([]string{"shop"}, flags, paths), &shop, &stderr); code != 0 {
+			t.Fatalf("shop: exit %d, stderr: %s", code, stderr.String())
+		}
+		served := map[string]int{}
+		for line := range strings.Lines(plan.String()) {
+			served[strings.Fields(line)[2]]++ // "day 1: a (pork)"
+		}
+		var want strings.Builder
+		for _, name := range slices.Sorted(maps.Keys(served)) {
+			fmt.Fprintf(&want, "- %s: %d\n", name, served[name])
+		}
+		if shop.String() != want.String() {
+			t.Errorf("seed %d: shop printed\n%s\nbut plan served\n%s", seed, shop.String(), plan.String())
+		}
+		lists[shop.String()] = true
+	}
+	if len(lists) < 2 {
+		t.Errorf("every seed gave the same list, so this test cannot tell whether shop reads -seed")
+	}
+}
+
 func TestExitCodes(t *testing.T) {
 	good := writeRecipe(t, "# Rice\nserves: 2\n- rice: 150 g\n")
 	bad := writeRecipe(t, "rice\n")
@@ -82,6 +154,11 @@ func TestExitCodes(t *testing.T) {
 		{"plan a broken file", []string{"plan", bad}, 1, "line 1"},
 		{"plan a recipe with no main line", []string{"plan", good}, 1, "no main line"},
 		{"plan two days from one main ingredient", []string{"plan", "-days", "2", chicken}, 1, `every dish has the main ingredient "chicken"`},
+		{"shop without a file", []string{"shop"}, 2, "usage: kondate shop"},
+		{"shop 0 days", []string{"shop", "-days", "0", chicken}, 2, "usage: kondate shop"},
+		{"shop 367 days", []string{"shop", "-days", "367", chicken}, 2, "usage: kondate shop"},
+		{"shop for 0 servings", []string{"shop", "-serves", "0", chicken}, 2, "usage: kondate shop"},
+		{"shop a recipe with no main line", []string{"shop", good}, 1, "no main line"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
