@@ -2,6 +2,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -96,8 +97,9 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	days := fs.Int("days", 7, "the number of days to plan, from 1 to 366")
 	seed := fs.Uint64("seed", 1, "the seed that decides the plan")
+	asJSON := fs.Bool("json", false, "print the plan as a JSON array")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] FILE...")
+		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] [-json] FILE...")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -131,10 +133,31 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "kondate: %v\n", err)
 		return 1
 	}
+	if *asJSON {
+		out := make([]planDay, len(plan))
+		for i, d := range plan {
+			out[i] = planDay{Day: i + 1, Name: d.Name, Main: d.Main}
+		}
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(out); err != nil {
+			fmt.Fprintf(stderr, "kondate: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	for i, d := range plan {
 		fmt.Fprintf(stdout, "day %d: %s (%s)\n", i+1, d.Name, d.Main)
 	}
 	return 0
+}
+
+// planDay is one element of the array that plan -json prints. Scripts read
+// its JSON field names: once a release prints them, a rename is a ! change.
+type planDay struct {
+	Day  int    `json:"day"`
+	Name string `json:"name"`
+	Main string `json:"main"`
 }
 
 // dish is a recipe as the planner sees it.
