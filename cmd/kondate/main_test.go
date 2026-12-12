@@ -60,6 +60,23 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+// TestPlanJSON pins the bytes of plan -json, which scripts read.
+func TestPlanJSON(t *testing.T) {
+	dir := t.TempDir()
+	paths := []string{
+		writeFile(t, dir, "a.txt", "# Fish & chips\nserves: 2\nmain: cod\n- cod: 300 g\n"),
+		writeFile(t, dir, "b.txt", "# Oyakodon\nserves: 2\nmain: chicken\n- chicken thigh: 200 g\n"),
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run(append([]string{"plan", "-days", "4", "-json"}, paths...), &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d, stderr: %s", code, stderr.String())
+	}
+	want := `[{"day":1,"name":"Fish & chips","main":"cod"},{"day":2,"name":"Oyakodon","main":"chicken"},{"day":3,"name":"Fish & chips","main":"cod"},{"day":4,"name":"Oyakodon","main":"chicken"}]` + "\n"
+	if stdout.String() != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", stdout.String(), want)
+	}
+}
+
 func TestExitCodes(t *testing.T) {
 	good := writeRecipe(t, "# Rice\nserves: 2\n- rice: 150 g\n")
 	bad := writeRecipe(t, "rice\n")
