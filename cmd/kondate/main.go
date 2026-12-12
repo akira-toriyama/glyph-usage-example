@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 
+	"github.com/akira-toriyama/glyph-usage-example/planner"
 	"github.com/akira-toriyama/glyph-usage-example/recipe"
 )
 
@@ -21,6 +24,7 @@ type command struct {
 // commands is the order usage lists them in.
 var commands = []command{
 	{name: "scale", summary: "print a recipe for another number of servings", run: runScale},
+	{name: "plan", summary: "plan a dinner for each day of a week", run: runPlan},
 }
 
 func main() {
@@ -83,3 +87,57 @@ func runScale(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprint(stdout, r.Scale(*serves))
 	return 0
 }
+
+// maxDays is the longest plan: a year.
+const maxDays = 366
+
+func runPlan(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	days := fs.Int("days", 7, "the number of days to plan, from 1 to 366")
+	seed := fs.Uint64("seed", 1, "the seed that decides the plan")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] FILE...")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() == 0 || *days < 1 || *days > maxDays {
+		fs.Usage()
+		return 2
+	}
+	dishes := make([]dish, 0, fs.NArg())
+	for _, path := range fs.Args() {
+		r, err := recipe.Load(path)
+		if err != nil {
+			fmt.Fprintf(stderr, "kondate: %v\n", err)
+			return 1
+		}
+		if r.Main == "" {
+			fmt.Fprintf(stderr, "kondate: %s: no main line, which plan needs in every recipe\n", path)
+			return 1
+		}
+		dishes = append(dishes, dish{r})
+	}
+	// Sorted by content, so that the plan depends on the recipes alone: not
+	// on the paths that name their files, and not on the order of the paths.
+	slices.SortFunc(dishes, func(a, b dish) int { return strings.Compare(a.String(), b.String()) })
+	plan, err := planner.Plan(dishes, *days, *seed)
+	if err != nil {
+		fmt.Fprintf(stderr, "kondate: %v\n", err)
+		return 1
+	}
+	for i, d := range plan {
+		fmt.Fprintf(stdout, "day %d: %s (%s)\n", i+1, d.Name, d.Main)
+	}
+	return 0
+}
+
+// dish is a recipe as the planner sees it.
+type dish struct{ recipe.Recipe }
+
+func (d dish) MainIngredient() string { return d.Main }

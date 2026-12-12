@@ -8,6 +8,7 @@ import (
 
 const oyakodon = `# Oyakodon
 serves: 2
+main: chicken
 
 - chicken thigh: 200 g
 - egg: 3
@@ -23,6 +24,7 @@ func TestParse(t *testing.T) {
 	want := Recipe{
 		Name:   "Oyakodon",
 		Serves: 2,
+		Main:   "chicken",
 		Ingredients: []Ingredient{
 			{Name: "chicken thigh", Amount: "200 g"},
 			{Name: "egg", Amount: "3"},
@@ -45,6 +47,17 @@ func TestStringRoundTrips(t *testing.T) {
 	}
 }
 
+func TestMainLineIsOptional(t *testing.T) {
+	const noMain = "# Egg\nserves: 1\n\n- egg: 1\n"
+	r, err := Parse(strings.NewReader(noMain))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Main != "" || r.String() != noMain {
+		t.Errorf("Main = %q, String =\n%s\nwant no main and\n%s", r.Main, r.String(), noMain)
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	for _, tc := range []struct {
 		name, in, wantErr string
@@ -55,7 +68,9 @@ func TestParseRejects(t *testing.T) {
 		{"no ingredients", "# Egg\nserves: 1\n", "no ingredients"},
 		{"zero serves", "# Egg\nserves: 0\n- egg: 1\n", `line 2: serves must be a whole number above 0, got "0"`},
 		{"second serves", "# Egg\nserves: 1\nserves: 2\n- egg: 1\n", "line 3: a second serves line"},
-		{"unknown line", "# Egg\nserves: 1\nboil it\n", `line 3: want "serves: <number>" or "- <ingredient>: <amount>", got "boil it"`},
+		{"second main", "# Egg\nserves: 1\nmain: egg\nmain: egg\n- egg: 1\n", "line 4: a second main line"},
+		{"empty main", "# Egg\nserves: 1\nmain:\n- egg: 1\n", "line 3: main must name an ingredient"},
+		{"unknown line", "# Egg\nserves: 1\nboil it\n", `line 3: want "serves: <number>", "main: <ingredient>" or "- <ingredient>: <amount>", got "boil it"`},
 		{"ingredient without a name", "# Egg\nserves: 1\n- : 1\n", "line 3: an ingredient line needs a name"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

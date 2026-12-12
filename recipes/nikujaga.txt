@@ -1,5 +1,6 @@
 # Nikujaga
 serves: 4
+main: beef
 
 - thinly sliced beef: 200 g
 - potato: 3
