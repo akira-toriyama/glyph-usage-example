@@ -80,8 +80,6 @@ day 7: Nikujaga (beef)
 
 - `-days N` plans N days instead of 7, from 1 to 366.
 - `-seed N` can give another plan. Without it, the seed is 1.
-- `-json` prints the plan as a JSON array with one object for each day. Each
-  object has the form `{"day":1,"name":"Oyakodon","main":"chicken"}`.
 - The same recipes, `-days` and `-seed` always give the same plan, whatever
   the paths of the files and their order on the command line.
 - Each day takes one of the recipes that the plan has used least so far,
