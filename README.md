@@ -106,6 +106,20 @@ import (
 In a clone of this repository, `go doc -all ./recipe` and
 `go doc -all ./planner` print their documentation.
 
+## Versions
+
+From 1.0.0 on, only a new major version changes or removes any of these:
+
+- the commands, their flags and what they print to standard output
+- the exit codes: 0 when a command succeeds, 1 when it fails and 2 when its
+  arguments are wrong
+- the recipe file format
+- the exported names of the `recipe` and `planner` packages
+
+A minor version adds to them, and a patch version fixes them. Each major
+version from 2 on has a module path of its own, such as
+`github.com/akira-toriyama/glyph-usage-example/v2`, as Go modules require.
+
 ## License
 
 [MIT](LICENSE)
