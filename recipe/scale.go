@@ -13,6 +13,15 @@ import (
 // Scale returns a copy of r whose amounts are for serves servings. serves
 // must be above 0. When serves equals r.Serves, every amount is kept as
 // written.
+//
+// Otherwise the first number in each amount is multiplied by serves and
+// divided by r.Serves, and the text around it is kept: "200 g" for 2
+// servings is "400 g" for 4. A number is a whole number, a decimal or a
+// fraction such as 1/2, in ASCII or full-width characters ("２００"). A
+// decimal may begin with its point (".5") when the point is the first
+// character of the amount or follows white space. The result is a decimal
+// in ASCII digits rounded to two places. An amount with no number, such as
+// "a pinch", is kept as written.
 func (r Recipe) Scale(serves int) Recipe {
 	out := r
 	out.Serves = serves
@@ -20,21 +29,16 @@ func (r Recipe) Scale(serves int) Recipe {
 	factor := float64(serves) / float64(r.Serves)
 	for i, in := range r.Ingredients {
 		if serves != r.Serves {
-			in.Amount = ScaleAmount(in.Amount, factor)
+			in.Amount = scaleAmount(in.Amount, factor)
 		}
 		out.Ingredients[i] = in
 	}
 	return out
 }
 
-// ScaleAmount multiplies the first number in amount by factor and keeps the
-// text around it: "200 g" times 2 is "400 g". A number is a whole number, a
-// decimal or a fraction such as 1/2, in ASCII or full-width characters
-// ("２００"). A decimal may begin with its point (".5") when the point is
-// the first character of amount or follows white space. The result is a
-// decimal in ASCII digits rounded to two places. An amount with no number, such as "a pinch", comes back
-// unchanged.
-func ScaleAmount(amount string, factor float64) string {
+// scaleAmount multiplies the first number in amount by factor, by the rules
+// that Scale's documentation gives.
+func scaleAmount(amount string, factor float64) string {
 	runes := []rune(amount)
 	folded := make([]rune, len(runes))
 	for i, r := range runes {
@@ -60,7 +64,7 @@ func ScaleAmount(amount string, factor float64) string {
 }
 
 // fold returns the ASCII character a full-width one stands for ('２' is '2')
-// and any other rune unchanged. ScaleAmount folds rune by rune, so that the
+// and any other rune unchanged. scaleAmount folds rune by rune, so that the
 // text around a number keeps the width it was written in.
 func fold(r rune) rune {
 	if p := width.LookupRune(r); p.Kind() == width.EastAsianFullwidth {
