@@ -110,22 +110,11 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	dishes := make([]dish, 0, fs.NArg())
-	for _, path := range fs.Args() {
-		r, err := recipe.Load(path)
-		if err != nil {
-			fmt.Fprintf(stderr, "kondate: %v\n", err)
-			return 1
-		}
-		if r.Main == "" {
-			fmt.Fprintf(stderr, "kondate: %s: no main line, which plan needs in every recipe\n", path)
-			return 1
-		}
-		dishes = append(dishes, dish{r})
+	dishes, err := loadDishes(fs.Args())
+	if err != nil {
+		fmt.Fprintf(stderr, "kondate: %v\n", err)
+		return 1
 	}
-	// Sorted by content, so that the plan depends on the recipes alone: not
-	// on the paths that name their files, and not on the order of the paths.
-	slices.SortFunc(dishes, func(a, b dish) int { return strings.Compare(a.String(), b.String()) })
 	plan, err := planner.Plan(dishes, *days, *seed)
 	if err != nil {
 		fmt.Fprintf(stderr, "kondate: %v\n", err)
@@ -135,6 +124,26 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "day %d: %s (%s)\n", i+1, d.Name, d.Main)
 	}
 	return 0
+}
+
+// loadDishes reads the recipe files at paths, each of which needs a main
+// line. It sorts the recipes by content, so that a plan depends on the
+// recipes alone: not on the paths that name their files, and not on the
+// order of the paths.
+func loadDishes(paths []string) ([]dish, error) {
+	dishes := make([]dish, 0, len(paths))
+	for _, path := range paths {
+		r, err := recipe.Load(path)
+		if err != nil {
+			return nil, err
+		}
+		if r.Main == "" {
+			return nil, fmt.Errorf("%s: no main line, which plan needs in every recipe", path)
+		}
+		dishes = append(dishes, dish{r})
+	}
+	slices.SortFunc(dishes, func(a, b dish) int { return strings.Compare(a.String(), b.String()) })
+	return dishes, nil
 }
 
 // dish is a recipe as the planner sees it.
