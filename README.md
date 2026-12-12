@@ -88,6 +88,24 @@ day 7: Nikujaga (beef)
   text. A plan of two or more days needs at least two main ingredients among
   its recipes.
 
+## Go packages
+
+A Go program can import two of kondate's packages:
+
+```go
+import (
+	"github.com/akira-toriyama/glyph-usage-example/planner"
+	"github.com/akira-toriyama/glyph-usage-example/recipe"
+)
+```
+
+- [`recipe`](recipe) reads and writes recipe files, and scales recipes.
+- [`planner`](planner) chooses a dinner for each day. It plans any type that
+  implements its `Dish` interface, so it does not need `recipe`.
+
+In a clone of this repository, `go doc -all ./recipe` and
+`go doc -all ./planner` print their documentation.
+
 ## License
 
 [MIT](LICENSE)
