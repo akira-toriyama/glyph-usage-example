@@ -8,6 +8,113 @@ This repository is a worked example of adopting
 [glyph](https://github.com/akira-toriyama/glyph): its commits, pull requests and
 releases are the example.
 
+## The glyph example
+
+The pull requests below were merged by squash. Each has a merge-preview
+comment that says what merging it does to the version. Each release below
+was a draft that glyph rewrote on every push to `main` until the draft was
+published.
+
+### Adoption
+
+- [`glyph.toml`](glyph.toml) holds the commit grammar, written by
+  `glyph init --gemoji`.
+- Three workflows call glyph:
+  [`commit-lint.yml`](.github/workflows/commit-lint.yml) lints the commit
+  messages, [`version-preview.yml`](.github/workflows/version-preview.yml)
+  posts the merge-preview comment, and
+  [`release.yml`](.github/workflows/release.yml) writes the draft release.
+  Each pins a release tag of glyph.
+- The repository settings allow only squash merges, as `glyph doctor`
+  recommends.
+- [c3de50d] scaffolds kondate, [48defd9] adds `glyph.toml`, and [7673db4]
+  adds the three workflows. These commits were pushed straight to `main`,
+  each with the sigil `=`, so no release was drafted.
+- The repository needed no baseline tag. With no tag, glyph reads the whole
+  history when it drafts a release, and every commit before [#1] carried a
+  sigil.
+- [#1] is the first pull request. Its `^` commit drafted [v0.1.0], whose
+  notes have no compare link because no earlier tag exists.
+
+### Pull requests
+
+- [#5] holds four commits: a refactor (`=`), the plan command (`^`), a fix
+  for a bug in v0.1.1 (`~`) and documentation (`=`). On `main`, the squash
+  left one subject: the pull request's title, with `^`. The notes of
+  [v0.2.0] still list the fix under Fixes, because glyph reads the commits
+  inside each pull request.
+- The merge-preview comment of [#4] says that merging raises the patch
+  version. The one of [#6] says that the next release stays v0.2.0, because
+  a minor bump was already pending. The one of [#9] says that merging does
+  not change the version.
+- [#12] changes the `planner` API and moves the module path to `/v2`, in
+  two commits with `!`. glyph does not read `go.mod`, so the author added
+  `/v2` in the same pull request.
+
+### A refused commit
+
+- [#6] adds `kondate plan -json`, and [#7] reverts it. GitHub wrote the
+  revert commit as `Revert ":sparkles:^ print the plan as JSON with -json (#6)"`,
+  and the lint job refused it: the message cannot say whether a published
+  release offers the feature that the revert commit removes. The author's
+  comment on #7 shows the refusal, the `git tag --contains` that listed no
+  tag, and the reworded subject, `:rewind:^ Revert "…"`.
+- In [v0.2.0], a line that glyph did not write says that the release does
+  not ship `-json`, though the notes list both #6 and #7. The line is above
+  the marker line,
+  `<!-- glyph: notes written ABOVE this line survive every push; … -->`.
+  glyph writes the notes of a draft below that marker and keeps whatever is
+  written above it.
+
+### Releases
+
+- [v0.1.1] is a patch release, from the `~` of [#4].
+- [v0.2.0] is a minor release: one draft collected [#5], [#6] and [#7].
+- [v0.3.0] comes from the `!` of [#8]: below 1.0.0, a `!` raises the minor
+  version.
+- [v1.0.0] comes from [#10], whose `%` declares kondate stable.
+- [v2.0.0] is a major release, from the `!` commits of [#12].
+- A `Co-authored-by:` trailer adds `with` and the co-author's name to the
+  commit's line in the notes, as in [v0.1.1].
+
+### What glyph does not need
+
+- [`CLAUDE.md`](CLAUDE.md) tells Claude Code how to write commits, pull
+  requests and releases here: what glyph checks, and the judgments that it
+  cannot check. glyph does not read it. [#2] added it.
+- [`test.yml`](.github/workflows/test.yml) runs kondate's tests, and
+  [`dependabot.yml`](.github/dependabot.yml) asks Dependabot for weekly
+  updates of the Go modules. [#3] added both.
+- The `CodeQL` and `Analyze (actions)` checks on pull requests come from
+  GitHub code scanning.
+- Automation opens two kinds of pull request. Dependabot's pull requests
+  update the Go modules. Their commits carry no sigil: `exclude_authors` in
+  `glyph.toml` keeps them out of the lint and the version, and the next
+  release lists them under Dependencies. Pull requests titled
+  `:arrow_up:(ci)= pin glyph vX.Y.Z (…)` change the release tag of glyph
+  that the three workflows pin.
+
+[c3de50d]: https://github.com/akira-toriyama/glyph-usage-example/commit/c3de50db2ea0a772ec93eb1430be04e30f711e71
+[48defd9]: https://github.com/akira-toriyama/glyph-usage-example/commit/48defd9a8df9797e0262b1219a83cf541eee149b
+[7673db4]: https://github.com/akira-toriyama/glyph-usage-example/commit/7673db49c3cd37419761e4adbbd57bb95761390e
+[#1]: https://github.com/akira-toriyama/glyph-usage-example/pull/1
+[#2]: https://github.com/akira-toriyama/glyph-usage-example/pull/2
+[#3]: https://github.com/akira-toriyama/glyph-usage-example/pull/3
+[#4]: https://github.com/akira-toriyama/glyph-usage-example/pull/4
+[#5]: https://github.com/akira-toriyama/glyph-usage-example/pull/5
+[#6]: https://github.com/akira-toriyama/glyph-usage-example/pull/6
+[#7]: https://github.com/akira-toriyama/glyph-usage-example/pull/7
+[#8]: https://github.com/akira-toriyama/glyph-usage-example/pull/8
+[#9]: https://github.com/akira-toriyama/glyph-usage-example/pull/9
+[#10]: https://github.com/akira-toriyama/glyph-usage-example/pull/10
+[#12]: https://github.com/akira-toriyama/glyph-usage-example/pull/12
+[v0.1.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.1.0
+[v0.1.1]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.1.1
+[v0.2.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.2.0
+[v0.3.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.3.0
+[v1.0.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v1.0.0
+[v2.0.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v2.0.0
+
 ## Install
 
 ```sh
