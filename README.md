@@ -11,7 +11,7 @@ releases are the example.
 ## Install
 
 ```sh
-go install github.com/akira-toriyama/glyph-usage-example/cmd/kondate@latest
+go install github.com/akira-toriyama/glyph-usage-example/v2/cmd/kondate@latest
 ```
 
 ## Recipe files
@@ -141,8 +141,8 @@ A Go program can import two of kondate's packages:
 
 ```go
 import (
-	"github.com/akira-toriyama/glyph-usage-example/planner"
-	"github.com/akira-toriyama/glyph-usage-example/recipe"
+	"github.com/akira-toriyama/glyph-usage-example/v2/planner"
+	"github.com/akira-toriyama/glyph-usage-example/v2/recipe"
 )
 ```
 

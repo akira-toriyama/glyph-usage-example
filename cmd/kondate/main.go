@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/akira-toriyama/glyph-usage-example/planner"
-	"github.com/akira-toriyama/glyph-usage-example/recipe"
+	"github.com/akira-toriyama/glyph-usage-example/v2/planner"
+	"github.com/akira-toriyama/glyph-usage-example/v2/recipe"
 )
 
 // command is one subcommand: kondate <name> [arguments].
