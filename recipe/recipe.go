@@ -14,8 +14,11 @@ import (
 
 // Recipe is one recipe file.
 type Recipe struct {
-	Name        string
-	Serves      int
+	Name   string
+	Serves int
+	// Main is the main ingredient that the main line names, and empty when
+	// the file has no main line.
+	Main        string
 	Ingredients []Ingredient
 }
 
@@ -68,17 +71,28 @@ func Parse(in io.Reader) (Recipe, error) {
 			continue
 		}
 		key, value, ok := strings.Cut(line, ":")
-		if !ok || strings.TrimSpace(key) != "serves" {
-			return Recipe{}, fmt.Errorf("line %d: want \"serves: <number>\" or \"- <ingredient>: <amount>\", got %q", n, line)
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+		switch {
+		case ok && key == "serves":
+			if r.Serves != 0 {
+				return Recipe{}, fmt.Errorf("line %d: a second serves line", n)
+			}
+			serves, err := strconv.Atoi(value)
+			if err != nil || serves < 1 {
+				return Recipe{}, fmt.Errorf("line %d: serves must be a whole number above 0, got %q", n, value)
+			}
+			r.Serves = serves
+		case ok && key == "main":
+			if r.Main != "" {
+				return Recipe{}, fmt.Errorf("line %d: a second main line", n)
+			}
+			if value == "" {
+				return Recipe{}, fmt.Errorf("line %d: main must name an ingredient", n)
+			}
+			r.Main = value
+		default:
+			return Recipe{}, fmt.Errorf("line %d: want \"serves: <number>\", \"main: <ingredient>\" or \"- <ingredient>: <amount>\", got %q", n, line)
 		}
-		if r.Serves != 0 {
-			return Recipe{}, fmt.Errorf("line %d: a second serves line", n)
-		}
-		serves, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || serves < 1 {
-			return Recipe{}, fmt.Errorf("line %d: serves must be a whole number above 0, got %q", n, strings.TrimSpace(value))
-		}
-		r.Serves = serves
 	}
 	if err := sc.Err(); err != nil {
 		return Recipe{}, err
@@ -97,7 +111,11 @@ func Parse(in io.Reader) (Recipe, error) {
 // String writes r in the recipe file format, which Parse reads back.
 func (r Recipe) String() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\nserves: %d\n\n", r.Name, r.Serves)
+	fmt.Fprintf(&b, "# %s\nserves: %d\n", r.Name, r.Serves)
+	if r.Main != "" {
+		fmt.Fprintf(&b, "main: %s\n", r.Main)
+	}
+	b.WriteString("\n")
 	for _, in := range r.Ingredients {
 		if in.Amount == "" {
 			fmt.Fprintf(&b, "- %s\n", in.Name)

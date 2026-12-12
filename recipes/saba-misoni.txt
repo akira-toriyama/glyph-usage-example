@@ -1,5 +1,6 @@
 # Saba misoni
 serves: 2
+main: mackerel
 
 - mackerel fillet: 2
 - ginger: 10 g

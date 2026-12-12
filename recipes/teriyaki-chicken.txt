@@ -1,0 +1,10 @@
+# Teriyaki chicken
+serves: 2
+main: chicken
+
+- chicken thigh: 300 g
+- soy sauce: 2 tbsp
+- mirin: 2 tbsp
+- sake: 2 tbsp
+- sugar: 1 tbsp
+- vegetable oil: 1 tsp

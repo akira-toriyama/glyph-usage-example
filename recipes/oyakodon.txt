@@ -1,5 +1,6 @@
 # Oyakodon
 serves: 2
+main: chicken
 
 - chicken thigh: 200 g
 - onion: 1/2
