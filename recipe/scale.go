@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/text/width"
 )
@@ -29,8 +30,10 @@ func (r Recipe) Scale(serves int) Recipe {
 // ScaleAmount multiplies the first number in amount by factor and keeps the
 // text around it: "200 g" times 2 is "400 g". A number is a whole number, a
 // decimal or a fraction such as 1/2, in ASCII or full-width characters
-// ("２００"); the result is a decimal in ASCII digits rounded to two places.
-// An amount with no number, such as "a pinch", comes back unchanged.
+// ("２００"). A decimal may begin with its point (".5") when the point is
+// the first character of amount or follows white space. The result is a
+// decimal in ASCII digits rounded to two places. An amount with no number, such as "a pinch", comes back
+// unchanged.
 func ScaleAmount(amount string, factor float64) string {
 	runes := []rune(amount)
 	folded := make([]rune, len(runes))
@@ -40,6 +43,10 @@ func ScaleAmount(amount string, factor float64) string {
 	start := slices.IndexFunc(folded, isDigit)
 	if start < 0 {
 		return amount
+	}
+	// A point after anything but white space ends a word, as in "approx.5 g".
+	if start > 0 && folded[start-1] == '.' && (start == 1 || unicode.IsSpace(folded[start-2])) {
+		start--
 	}
 	end := len(folded)
 	if i := slices.IndexFunc(folded[start:], notInNumber); i >= 0 {

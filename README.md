@@ -48,7 +48,10 @@ kondate scale -serves 4 recipes/oyakodon.txt
 This prints the recipe for 4 servings, in the recipe file format. The first
 number in each amount is multiplied, and the text around it is kept: `200 g`
 for 2 servings is `400 g` for 4. A number is a whole number (`3`), a decimal
-(`1.5`) or a fraction (`1/2`), in ASCII or full-width characters. The result
+(`1.5`) or a fraction (`1/2`), in ASCII or full-width characters. A decimal
+may begin with its point (`.5`) when the point is the first character of the
+amount or follows white space. After any other character, the point stays
+text (`approx.5 g`). The result
 is a decimal rounded to two places. It is written in ASCII digits: `２００ｇ`
 for 2 servings is `400ｇ` for 4. An amount with no number, such as `a pinch`,
 is printed unchanged.
