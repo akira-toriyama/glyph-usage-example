@@ -1,8 +1,8 @@
 # kondate
 
 kondate is a command-line tool and Go library that plans a week of dinners from
-a folder of recipe files. It is under construction: so far, it reads a recipe
-file and scales it to another number of servings.
+a folder of recipe files. It also scales a recipe to another number of
+servings.
 
 This repository is a worked example of adopting
 [glyph](https://github.com/akira-toriyama/glyph): its commits, pull requests and
@@ -21,6 +21,7 @@ A recipe file holds one recipe:
 ```text
 # Oyakodon
 serves: 2
+main: chicken
 
 - chicken thigh: 200 g
 - egg: 3
@@ -30,12 +31,14 @@ serves: 2
 
 - The first line is `#` and the recipe's name.
 - `serves:` gives the number of servings that the amounts are for.
+- `main:` names the main ingredient. A file may leave the line out, but
+  `kondate plan` needs it in every recipe it reads.
 - Each `- ingredient: amount` line is one ingredient. The amount may be left
   out, as for the salt above.
 
 Blank lines are skipped. Any line not described above is an error.
 
-The [recipes](recipes) folder holds three recipe files.
+The [recipes](recipes) folder holds sample recipe files.
 
 ## Commands
 
@@ -55,6 +58,35 @@ text (`approx.5 g`). The result
 is a decimal rounded to two places. It is written in ASCII digits: `２００ｇ`
 for 2 servings is `400ｇ` for 4. An amount with no number, such as `a pinch`,
 is printed unchanged.
+
+### kondate plan
+
+```sh
+kondate plan recipes/*.txt
+```
+
+This prints a dinner for each day of a week, and no two days in a row share
+a main ingredient:
+
+```text
+day 1: Oyakodon (chicken)
+day 2: Saba misoni (mackerel)
+day 3: Nikujaga (beef)
+day 4: Teriyaki chicken (chicken)
+day 5: Saba misoni (mackerel)
+day 6: Oyakodon (chicken)
+day 7: Nikujaga (beef)
+```
+
+- `-days N` plans N days instead of 7, from 1 to 366.
+- `-seed N` can give another plan. Without it, the seed is 1.
+- The same recipes, `-days` and `-seed` always give the same plan, whatever
+  the paths of the files and their order on the command line.
+- Each day takes one of the recipes that the plan has used least so far,
+  among those that do not share the main ingredient of the day before.
+- Two recipes share a main ingredient when their `main:` lines give the same
+  text. A plan of two or more days needs at least two main ingredients among
+  its recipes.
 
 ## License
 
