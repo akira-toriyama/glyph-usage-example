@@ -25,6 +25,7 @@ type command struct {
 var commands = []command{
 	{name: "scale", summary: "print a recipe for another number of servings", run: runScale},
 	{name: "plan", summary: "plan a dinner for each day of a week", run: runPlan},
+	{name: "shop", summary: "list the ingredients that a plan needs", run: runShop},
 }
 
 func main() {
@@ -91,11 +92,17 @@ func runScale(args []string, stdout, stderr io.Writer) int {
 // maxDays is the longest plan: a year.
 const maxDays = 366
 
+// addPlanFlags adds the flags that choose a plan. plan and shop share them,
+// so that the same arguments give both commands the same plan.
+func addPlanFlags(fs *flag.FlagSet) (days *int, seed *uint64) {
+	return fs.Int("days", 7, "the number of days to plan, from 1 to 366"),
+		fs.Uint64("seed", 1, "the seed that decides the plan")
+}
+
 func runPlan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	days := fs.Int("days", 7, "the number of days to plan, from 1 to 366")
-	seed := fs.Uint64("seed", 1, "the seed that decides the plan")
+	days, seed := addPlanFlags(fs)
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: kondate plan [-days N] [-seed N] FILE...")
 		fs.PrintDefaults()
@@ -110,12 +117,7 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	dishes, err := loadDishes(fs.Args())
-	if err != nil {
-		fmt.Fprintf(stderr, "kondate: %v\n", err)
-		return 1
-	}
-	plan, err := planner.Plan(dishes, *days, *seed)
+	plan, err := planDishes(fs.Args(), *days, *seed)
 	if err != nil {
 		fmt.Fprintf(stderr, "kondate: %v\n", err)
 		return 1
@@ -124,6 +126,59 @@ func runPlan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "day %d: %s (%s)\n", i+1, d.Name, d.Main)
 	}
 	return 0
+}
+
+func runShop(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("shop", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	days, seed := addPlanFlags(fs)
+	serves := fs.Int("serves", 0, "the number of servings of each dinner to list the amounts for, instead of the number its recipe gives")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: kondate shop [-days N] [-seed N] [-serves N] FILE...")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	scale := false
+	fs.Visit(func(f *flag.Flag) { scale = scale || f.Name == "serves" })
+	if fs.NArg() == 0 || *days < 1 || *days > maxDays || (scale && *serves < 1) {
+		fs.Usage()
+		return 2
+	}
+	plan, err := planDishes(fs.Args(), *days, *seed)
+	if err != nil {
+		fmt.Fprintf(stderr, "kondate: %v\n", err)
+		return 1
+	}
+	recipes := make([]recipe.Recipe, len(plan))
+	for i, d := range plan {
+		recipes[i] = d.Recipe
+		if scale {
+			recipes[i] = d.Scale(*serves)
+		}
+	}
+	for _, in := range recipe.Total(recipes) {
+		if in.Amount == "" {
+			fmt.Fprintf(stdout, "- %s\n", in.Name)
+			continue
+		}
+		fmt.Fprintf(stdout, "- %s: %s\n", in.Name, in.Amount)
+	}
+	return 0
+}
+
+// planDishes reads the recipe files at paths and plans days dinners from
+// them.
+func planDishes(paths []string, days int, seed uint64) ([]dish, error) {
+	dishes, err := loadDishes(paths)
+	if err != nil {
+		return nil, err
+	}
+	return planner.Plan(dishes, days, seed)
 }
 
 // loadDishes reads the recipe files at paths, each of which needs a main
@@ -138,7 +193,7 @@ func loadDishes(paths []string) ([]dish, error) {
 			return nil, err
 		}
 		if r.Main == "" {
-			return nil, fmt.Errorf("%s: no main line, which plan needs in every recipe", path)
+			return nil, fmt.Errorf("%s: no main line, which plan and shop need in every recipe", path)
 		}
 		dishes = append(dishes, dish{r})
 	}
