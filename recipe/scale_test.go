@@ -25,8 +25,8 @@ func TestScaleAmount(t *testing.T) {
 		{"a pinch", 2, "a pinch"},
 		{"", 2, ""},
 	} {
-		if got := ScaleAmount(tc.amount, tc.factor); got != tc.want {
-			t.Errorf("ScaleAmount(%q, %v) = %q, want %q", tc.amount, tc.factor, got, tc.want)
+		if got := scaleAmount(tc.amount, tc.factor); got != tc.want {
+			t.Errorf("scaleAmount(%q, %v) = %q, want %q", tc.amount, tc.factor, got, tc.want)
 		}
 	}
 }
