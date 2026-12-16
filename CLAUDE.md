@@ -90,7 +90,7 @@ meet a judgment it lacks.
 - Put `Co-authored-by:` trailers together at the very end of the message. The
   release notes credit their names after `with`.
 - A pull request's description says in a few lines what the change does and
-  why. It has no `SetStatus-task:` line, which the owner's other repositories
+  why. It has no `SetLane-task:` line, which the owner's other repositories
   put at the end of a description: here the line would link to a private
   repository, and no workflow reads it.
 - Pull requests that move the glyph pin or a dependency come from automation:
