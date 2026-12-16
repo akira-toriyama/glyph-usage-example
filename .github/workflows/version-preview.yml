@@ -10,4 +10,4 @@ permissions:
   pull-requests: write  # the one sticky comment
 jobs:
   verdict:
-    uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@v8.0.1  # pin a release tag
+    uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@v8.1.0  # pin a release tag
