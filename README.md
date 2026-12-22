@@ -47,6 +47,10 @@ published.
   version. The one of [#6] says that the next release stays v0.2.0, because
   a minor bump was already pending. The one of [#9] says that merging does
   not change the version.
+- The title of [#18] was written with `?` where its sigil goes. The
+  merge-preview job replaced the `?` with `^`, the highest sigil among the
+  four commits. The timeline of #18 shows the change of title, and the end of
+  the merge-preview comment names the two sigils.
 - [#12] changes the `planner` API and moves the module path to `/v2`, in
   two commits with `!`. glyph does not read `go.mod`, so the author added
   `/v2` in the same pull request.
@@ -74,6 +78,8 @@ published.
   version.
 - [v1.0.0] comes from [#10], whose `%` declares kondate stable.
 - [v2.0.0] is a major release, from the `!` commits of [#12].
+- [v2.1.0] is a minor release, from [#18]. Its notes list the `^` commit under
+  Features and the `~` commit under Fixes.
 - A `Co-authored-by:` trailer adds `with` and the co-author's name to the
   commit's line in the notes, as in [v0.1.1].
 
@@ -108,12 +114,14 @@ published.
 [#9]: https://github.com/akira-toriyama/glyph-usage-example/pull/9
 [#10]: https://github.com/akira-toriyama/glyph-usage-example/pull/10
 [#12]: https://github.com/akira-toriyama/glyph-usage-example/pull/12
+[#18]: https://github.com/akira-toriyama/glyph-usage-example/pull/18
 [v0.1.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.1.0
 [v0.1.1]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.1.1
 [v0.2.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.2.0
 [v0.3.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v0.3.0
 [v1.0.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v1.0.0
 [v2.0.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v2.0.0
+[v2.1.0]: https://github.com/akira-toriyama/glyph-usage-example/releases/tag/v2.1.0
 
 ## Install
 
