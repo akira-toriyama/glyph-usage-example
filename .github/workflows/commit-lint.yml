@@ -10,4 +10,4 @@ permissions:
   pull-requests: read  # the squash-title lint reads GET /pulls/{n} and GET /pulls/{n}/commits
 jobs:
   lint:
-    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v8.1.0  # pin a release tag
+    uses: akira-toriyama/glyph/.github/workflows/lint.yml@v8.1.1  # pin a release tag

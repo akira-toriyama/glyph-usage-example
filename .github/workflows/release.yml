@@ -13,6 +13,6 @@ permissions:
   pull-requests: read  # the walk reads GET /commits/{sha}/pulls and GET /pulls/{n}/commits
 jobs:
   release:
-    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.0  # pin a release tag
+    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.1  # pin a release tag
     with:
       dry-run: ${{ github.event.inputs.dry_run == 'true' }}
