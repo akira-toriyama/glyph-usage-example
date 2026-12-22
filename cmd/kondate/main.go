@@ -26,6 +26,7 @@ var commands = []command{
 	{name: "scale", summary: "print a recipe for another number of servings", run: runScale},
 	{name: "plan", summary: "plan a dinner for each day of a week", run: runPlan},
 	{name: "shop", summary: "list the ingredients that a plan needs", run: runShop},
+	{name: "check", summary: "report the recipe files that plan and shop cannot use", run: runCheck},
 }
 
 func main() {
@@ -172,6 +173,35 @@ func runShop(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- %s: %s\n", in.Name, in.Amount)
 	}
 	return 0
+}
+
+// runCheck judges each file by loadDish, the function that plan and shop read
+// it with, so that a file it accepts is one that they can use.
+func runCheck(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: kondate check FILE...")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() == 0 {
+		fs.Usage()
+		return 2
+	}
+	code := 0
+	for _, path := range fs.Args() {
+		if _, err := loadDish(path); err != nil {
+			fmt.Fprintf(stderr, "kondate: %v\n", err)
+			code = 1
+		}
+	}
+	return code
 }
 
 // planDishes reads the recipe files at paths and plans dinners from them.
