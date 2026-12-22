@@ -22,9 +22,9 @@ published.
 - Three workflows call glyph:
   [`commit-lint.yml`](.github/workflows/commit-lint.yml) lints the commit
   messages, [`version-preview.yml`](.github/workflows/version-preview.yml)
-  posts the merge-preview comment, and
-  [`release.yml`](.github/workflows/release.yml) writes the draft release.
-  Each pins a release tag of glyph.
+  posts the merge-preview comment and writes the sigil of the pull request's
+  title, and [`release.yml`](.github/workflows/release.yml) writes the draft
+  release. Each pins a release tag of glyph.
 - The repository settings allow only squash merges, as `glyph doctor`
   recommends.
 - [c3de50d] scaffolds kondate, [48defd9] adds `glyph.toml`, and [7673db4]

@@ -1,13 +1,14 @@
 # .github/workflows/version-preview.yml
 on:
   pull_request:
-    types: [opened, synchronize, reopened]  # the commits are the input; every push recomputes
+    # the commits are the input, so every push recomputes; `edited` recomputes a retitle
+    types: [opened, synchronize, reopened, edited]
 concurrency:
   group: version-preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 permissions:
   contents: read
-  pull-requests: write  # the one sticky comment
+  pull-requests: write  # the one sticky comment, and the title's sigil
 jobs:
   verdict:
     uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@v8.1.1  # pin a release tag
