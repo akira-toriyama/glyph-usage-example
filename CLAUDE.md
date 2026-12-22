@@ -19,7 +19,10 @@ file for a rule on this list.
   each message as you write it.
 - When a pull request holds two or more commits besides merge commits, the
   squash lands its title as the subject on `main`, and the lint job judges the
-  title against the grammar.
+  title against the grammar. Write `?` where the title's sigil goes, as in
+  `:sparkles:? add the shop command`: the merge-preview job replaces the `?`
+  with the highest sigil among the commits. The job also corrects a sigil
+  written by hand that is not the highest.
 - The lint refuses three subjects that git writes for a revert: a
   `Revert "…"` of a `^` commit, a `Revert "…"` whose quoted text does not
   begin with a subject that the grammar accepts, and the placeholder that
@@ -48,9 +51,6 @@ meet a judgment it lacks.
   code from `glyph emoji`.
 - **A fix to what the same pull request added is `=`.** `~` is for a bug that
   a published release has.
-- **The title of a pull request with two or more commits takes the highest
-  sigil among them**, in the order `=`, `~`, `^`, `!`, `%`. The lint checks
-  the title's grammar, not its sigil.
 - **Reverting a `^` commit is `!` when a published release offers the feature
   and someone could use it, and `^` otherwise.** The lint's refusal says how
   to list the releases that offer it.
