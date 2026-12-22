@@ -37,6 +37,18 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseSkipsAByteOrderMark(t *testing.T) {
+	for _, in := range []string{"\uFEFF" + oyakodon, "\uFEFF\n" + oyakodon} {
+		r, err := Parse(strings.NewReader(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+		if got := r.String(); got != oyakodon {
+			t.Errorf("%q: String =\n%s\nwant\n%s", in, got, oyakodon)
+		}
+	}
+}
+
 func TestStringRoundTrips(t *testing.T) {
 	r, err := Parse(strings.NewReader(oyakodon))
 	if err != nil {

@@ -154,6 +154,33 @@ func TestShopListsWhatPlanPlans(t *testing.T) {
 	}
 }
 
+func TestCheck(t *testing.T) {
+	dir := t.TempDir()
+	good := writeFile(t, dir, "good.txt", "# Oyakodon\nserves: 2\nmain: chicken\n- chicken thigh: 200 g\n")
+	noMain := writeFile(t, dir, "no-main.txt", "# Rice\nserves: 2\n- rice: 150 g\n")
+	noName := writeFile(t, dir, "no-name.txt", "serves: 2\n- rice: 150 g\n")
+	for _, tc := range []struct {
+		name       string
+		paths      []string
+		wantCode   int
+		wantStderr string
+	}{
+		{"no fault", []string{good}, 0, ""},
+		// A fault in one file does not hide the fault in the next.
+		{"two faulty files", []string{noMain, good, noName}, 1,
+			"kondate: " + noMain + ": no main line, which plan and shop need in every recipe\n" +
+				"kondate: " + noName + ": line 1: the first line must be \"# <name>\"\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := run(append([]string{"check"}, tc.paths...), &stdout, &stderr)
+			if code != tc.wantCode || stdout.String() != "" || stderr.String() != tc.wantStderr {
+				t.Errorf("exit %d, stdout %q, stderr\n%s\nwant exit %d, no stdout and stderr\n%s", code, stdout.String(), stderr.String(), tc.wantCode, tc.wantStderr)
+			}
+		})
+	}
+}
+
 func TestExitCodes(t *testing.T) {
 	good := writeRecipe(t, "# Rice\nserves: 2\n- rice: 150 g\n")
 	bad := writeRecipe(t, "rice\n")
@@ -177,6 +204,7 @@ func TestExitCodes(t *testing.T) {
 		{"plan a recipe with no main line", []string{"plan", good}, 1, "no main line"},
 		{"plan two days from one main ingredient", []string{"plan", "-days", "2", chicken}, 1, `every dish has the main ingredient "chicken"`},
 		{"plan after the one main ingredient", []string{"plan", "-days", "1", "-after", "chicken", chicken}, 1, "day 1 would share it with the dinner before"},
+		{"check without a file", []string{"check"}, 2, "usage: kondate check"},
 		{"shop without a file", []string{"shop"}, 2, "usage: kondate shop"},
 		{"shop 0 days", []string{"shop", "-days", "0", chicken}, 2, "usage: kondate shop"},
 		{"shop 367 days", []string{"shop", "-days", "367", chicken}, 2, "usage: kondate shop"},

@@ -48,7 +48,12 @@ func Parse(in io.Reader) (Recipe, error) {
 	var r Recipe
 	sc := bufio.NewScanner(in)
 	for n := 1; sc.Scan(); n++ {
-		line := strings.TrimSpace(sc.Text())
+		line := sc.Text()
+		if n == 1 {
+			// Some editors write a byte order mark at the start of a UTF-8 file.
+			line = strings.TrimPrefix(line, "\uFEFF")
+		}
+		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}

@@ -2,7 +2,7 @@
 
 kondate is a command-line tool and Go library that plans a week of dinners from
 a folder of recipe files. It also lists the ingredients that the dinners need,
-and scales a recipe to another number of servings.
+scales a recipe to another number of servings, and reports faulty recipe files.
 
 This repository is a worked example of adopting
 [glyph](https://github.com/akira-toriyama/glyph): its commits, pull requests and
@@ -143,7 +143,8 @@ main: chicken
 - Each `- ingredient: amount` line is one ingredient. The amount may be left
   out, as for the salt above.
 
-Blank lines are skipped. Any line not described above is an error.
+Blank lines are skipped, and so is a byte order mark at the start of the file.
+Any line not described above is an error.
 
 The [recipes](recipes) folder holds sample recipe files.
 
@@ -241,6 +242,24 @@ and names each ingredient once:
   scales it.
 - Two ingredient lines name the same ingredient only when their names are the
   same text.
+
+### kondate check
+
+```sh
+kondate check recipes/*.txt
+```
+
+This reads every file and reports each one that `kondate plan` and
+`kondate shop` cannot use. A folder with two faulty files can give:
+
+```text
+kondate: recipes/curry.txt: no main line, which plan and shop need in every recipe
+kondate: recipes/miso-soup.txt: line 2: serves must be a whole number above 0, got "two"
+```
+
+- A report gives the first fault of its file. A file can hold more than one.
+- The reports go to standard error, and the exit code is 1. When no file has a
+  fault, the command prints nothing and the exit code is 0.
 
 ## Go packages
 
