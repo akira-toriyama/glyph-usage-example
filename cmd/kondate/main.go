@@ -183,24 +183,32 @@ func planDishes(paths []string, opts planner.Options) ([]dish, error) {
 	return planner.Plan(dishes, opts)
 }
 
-// loadDishes reads the recipe files at paths, each of which needs a main
-// line. It sorts the recipes by content, so that a plan depends on the
-// recipes alone: not on the paths that name their files, and not on the
-// order of the paths.
+// loadDishes reads the recipe files at paths. It sorts the recipes by
+// content, so that a plan depends on the recipes alone: not on the paths that
+// name their files, and not on the order of the paths.
 func loadDishes(paths []string) ([]dish, error) {
 	dishes := make([]dish, 0, len(paths))
 	for _, path := range paths {
-		r, err := recipe.Load(path)
+		d, err := loadDish(path)
 		if err != nil {
 			return nil, err
 		}
-		if r.Main == "" {
-			return nil, fmt.Errorf("%s: no main line, which plan and shop need in every recipe", path)
-		}
-		dishes = append(dishes, dish{r})
+		dishes = append(dishes, d)
 	}
 	slices.SortFunc(dishes, func(a, b dish) int { return strings.Compare(a.String(), b.String()) })
 	return dishes, nil
+}
+
+// loadDish reads the recipe file at path, which needs a main line.
+func loadDish(path string) (dish, error) {
+	r, err := recipe.Load(path)
+	if err != nil {
+		return dish{}, err
+	}
+	if r.Main == "" {
+		return dish{}, fmt.Errorf("%s: no main line, which plan and shop need in every recipe", path)
+	}
+	return dish{r}, nil
 }
 
 // dish is a recipe as the planner sees it.
