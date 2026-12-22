@@ -143,7 +143,8 @@ main: chicken
 - Each `- ingredient: amount` line is one ingredient. The amount may be left
   out, as for the salt above.
 
-Blank lines are skipped. Any line not described above is an error.
+Blank lines are skipped, and so is a byte order mark at the start of the file.
+Any line not described above is an error.
 
 The [recipes](recipes) folder holds sample recipe files.
 
