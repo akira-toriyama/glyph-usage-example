@@ -11,4 +11,4 @@ permissions:
   pull-requests: write  # the one sticky comment, and the title's sigil
 jobs:
   verdict:
-    uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@v8.1.1  # pin a release tag
+    uses: akira-toriyama/glyph/.github/workflows/pr-verdict.yml@v8.1.2  # pin a release tag
